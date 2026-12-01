@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WRF-Chem Monsoon Onset Project: Handoff Guide</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  :root { --ink:#1b1b1a; --ink2:#52514e; --rule:#dddcd6; --accent:#1c5cab; --soft:#f3f2ee; --warn:#a24a12; }
+  body { font-family: "Inter", "Helvetica Neue", Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.5; }
+  h1 { font-size: 22pt; margin: 0 0 4px; line-height: 1.15; }
+  h2 { font-size: 15pt; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1.5px solid var(--rule); break-after: avoid; }
+  h3 { font-size: 12pt; margin: 16px 0 6px; break-after: avoid; }
+  p { margin: 6px 0; }
+  ul, ol { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 3px 0; }
+  code { font-family: "JetBrains Mono", Menlo, Consolas, monospace; font-size: 9pt; background: var(--soft); padding: 1px 4px; border-radius: 3px; }
+  pre { font-family: "JetBrains Mono", Menlo, Consolas, monospace; font-size: 8.8pt; background: var(--soft); padding: 8px 10px; border-radius: 4px; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border-bottom: 1px solid var(--rule); padding: 5px 6px; text-align: left; vertical-align: top; }
+  th { color: var(--ink2); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .sub { color: var(--ink2); font-size: 11pt; margin-bottom: 14px; }
+  .box { background: var(--soft); border-left: 3px solid var(--accent); padding: 8px 12px; margin: 10px 0; break-inside: avoid; }
+  .warn { border-left-color: var(--warn); }
+  .quote { font-size: 11.5pt; font-style: italic; }
+  figure { margin: 10px 0 14px; break-inside: avoid; text-align: center; }
+  figure img { max-width: 100%; max-height: 120mm; }
+  figure.tall img { max-height: 210mm; }
+  figcaption { font-size: 9pt; color: var(--ink2); margin-top: 4px; text-align: left; }
+  .pb { break-before: page; }
+  .slide { border: 1px solid var(--rule); border-radius: 6px; padding: 8px 12px; margin: 8px 0; break-inside: avoid; }
+  .slide h4 { margin: 0 0 4px; font-size: 11pt; }
+  .slide .meta { color: var(--ink2); font-size: 9pt; }
+  .toc li { margin: 1px 0; }
+  .small { font-size: 9pt; color: var(--ink2); }
+</style>
+</head>
+<body>
+
+<h1>The Monsoon Arrives: How a Bay of Bengal Low Washed Delhi's Air (Mostly)</h1>
+<div class="sub">WRF-Chem run <code>02_CTRL_NOISE</code> · 22–27 June 2023 · 10 Indian cities · Project handoff guide</div>
+
+<div class="box">
+<b>Read this first.</b> This document has everything needed to take over the presentation: the story, the physics behind it (explained from scratch), the numbers, the figures, a slide-by-slide script, known model problems and the remaining to-do list. The target is a 15–20 minute talk on 5–10 variables.
+</div>
+
+<h3>Contents</h3>
+<ol class="toc">
+  <li>The project in one paragraph</li>
+  <li>The 8 variables and their roles</li>
+  <li>The physics, explained step by step</li>
+  <li>Key numbers (cheat sheet)</li>
+  <li>The figures</li>
+  <li>Slide-by-slide script (~19 min)</li>
+  <li>Model limitations: say these out loud</li>
+  <li>Likely audience questions and answers</li>
+  <li>Files, how to regenerate, and what is left to do</li>
+</ol>
+
+<h2>1. The project in one paragraph</h2>
+<p>The model run covers 22–27 June 2023, the week the southwest monsoon reached north India. (In reality it reached Delhi and Mumbai on the same day, 25 June 2023; reports said this was a first since 1961. <i>Verify this against IMD before putting it on a slide.</i>) We follow one chain of cause and effect:</p>
+<div class="box quote">Heat over north India and a low over the Bay of Bengal create a low-pressure trough → winds swirl around it and carry Bay moisture to a 41 °C Delhi → the moist air is lifted into a big storm → rain washes out dust → but clouds and cool, wet ground shut down daytime mixing, so combustion pollution (black carbon) gets trapped near the ground and goes <i>up</i>.</div>
+<p><b>Punchline:</b> the monsoon clears natural dust, but not man-made pollution. Air quality depends on how deeply the air is mixed, not just on emissions or rain.</p>
+
+<h2>2. The 8 variables and their roles</h2>
+<table>
+<tr><th>#</th><th>Model field</th><th>What it is</th><th>Role in the story</th></tr>
+<tr><td>1</td><td><code>PSFC</code></td><td>Surface pressure (hPa)</td><td><b>The cause</b>: low pressure deepens near Kolkata / Bay of Bengal</td></tr>
+<tr><td>2</td><td><code>U10</code>, <code>V10</code>, <code>WIND_SPEED</code></td><td>10 m wind (m/s)</td><td><b>The delivery</b>: Delhi's wind flips from westerly (desert) to easterly (Bay)</td></tr>
+<tr><td>3</td><td><code>Q2</code></td><td>2 m humidity (g/kg)</td><td><b>The fuel</b>: moisture surge into Delhi</td></tr>
+<tr><td>4</td><td><code>T2</code></td><td>2 m air temperature (°C)</td><td><b>The trigger</b>: 41 °C heat makes the atmosphere unstable</td></tr>
+<tr><td>5</td><td><code>RAINC</code> + <code>RAINNC</code></td><td>Accumulated rain (mm): convective scheme + grid-scale</td><td><b>The event</b>: who got rain and what kind</td></tr>
+<tr><td>6</td><td><code>PBLH</code></td><td>Planetary boundary layer height (m)</td><td><b>The lid</b>: how deep a layer pollution is mixed into</td></tr>
+<tr><td>7</td><td><code>PM2_5_DRY</code>, <code>PM10</code>, <code>TOT_DUST</code></td><td>Particulate matter and dust (µg/m³)</td><td><b>The response</b>: washout of dust and particles</td></tr>
+<tr><td>8</td><td><code>BC1</code></td><td>Black carbon (soot)</td><td><b>The twist</b>: goes <i>up</i> after rain</td></tr>
+</table>
+<p class="small">Supporting fields used only as evidence: <code>HFX</code> (sensible heat flux, i.e. how much the ground heats the air), <code>SWDOWN</code> (sunlight reaching the ground), <code>so2</code>.</p>
+<p class="small"><b>Time zone:</b> model output is in UTC. All times in this document and in the new figures are <b>IST = UTC + 5:30</b>.</p>
+
+<h2 class="pb">3. The physics, explained step by step</h2>
+
+<h3>3.1 Where the low pressure comes from</h3>
+<p>In June, north-west India and Rajasthan are extremely hot. Hot air expands and rises, which lowers the pressure at the surface. This creates the <b>monsoon trough</b>: a long band of low pressure <b>over land</b>, running from Rajasthan through the Gangetic plain to the head of the Bay of Bengal (near Kolkata). A low-pressure system near the Bay end makes that end the deepest part.</p>
+<p>The trough does <b>not</b> sit over the Arabian Sea or most of the Bay. The two seas lie to its <b>south</b> and act as the <b>moisture sources</b>.</p>
+
+<h3>3.2 Why the wind circles the low instead of flowing straight in</h3>
+<p>Air is pushed from <b>high pressure toward low pressure</b>. So air is drawn toward the trough from all sides. But over hundreds of kilometres, Earth's rotation (the <b>Coriolis effect</b>) deflects moving air to the <b>right</b> in the Northern Hemisphere. Instead of rushing straight in, the air ends up circling the low <b>anticlockwise</b>. Near the ground, friction slows the wind, so it spirals <i>slightly</i> inward. That converging air has nowhere to go but up, and rising air makes clouds.</p>
+
+<figure>
+<svg viewBox="0 0 690 260" width="600" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1c5cab"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1a8a5c"/></marker>
+  </defs>
+  <rect x="0" y="0" width="690" height="260" fill="#fcfcfb"/>
+  <!-- trough band -->
+  <path d="M60,130 Q300,120 560,135" stroke="#c9c7bf" stroke-width="34" fill="none" stroke-linecap="round"/>
+  <text x="200" y="134" fill="#52514e">monsoon trough (low pressure over land)</text>
+  <circle cx="560" cy="135" r="22" fill="#fcfcfb" stroke="#1b1b1a" stroke-width="1.5"/>
+  <text x="553" y="141" font-size="18" font-weight="bold">L</text>
+  <text x="520" y="178" fill="#52514e" font-size="11">Bay low (Kolkata)</text>
+  <text x="40" y="168" fill="#52514e" font-size="11">Rajasthan heat low</text>
+  <!-- north side easterlies -->
+  <line x1="520" y1="70" x2="140" y2="70" stroke="#1c5cab" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="300" y="58" fill="#1c5cab">north side: east → west (Bay moisture)</text>
+  <circle cx="190" cy="92" r="5" fill="#1b1b1a"/><text x="200" y="97">Delhi</text>
+  <!-- south side westerlies -->
+  <line x1="100" y1="205" x2="480" y2="205" stroke="#1a8a5c" stroke-width="2.5" marker-end="url(#b)"/>
+  <text x="180" y="230" fill="#1a8a5c">south side: west → east (Arabian Sea moisture)</text>
+  <circle cx="120" cy="185" r="5" fill="#1b1b1a"/><text x="130" y="190">Mumbai</text>
+  <!-- curl at east end -->
+  <path d="M520,205 Q600,200 600,135 Q600,75 530,70" stroke="#52514e" stroke-width="1.5" fill="none" stroke-dasharray="4 3"/>
+  <text x="604" y="105" fill="#52514e" font-size="11">anti-</text><text x="604" y="119" fill="#52514e" font-size="11">clockwise</text>
+</svg>
+<figcaption><b>Schematic (not to scale).</b> Anticlockwise flow around the trough: easterlies on the north side carry Bay of Bengal moisture to Delhi, and westerlies on the south side carry Arabian Sea moisture to Mumbai.</figcaption>
+</figure>
+
+<ul>
+<li><b>Delhi is on the north side</b>, where the swirl blows <b>east → west</b>. Bay moisture is carried <i>around</i> the top of the low and up the Gangetic plain. Our data: Delhi's U10 flips from +4 m/s (westerly, from the Thar desert) to about −3.5 m/s (easterly) on the evening of 24 June, and humidity jumps right after.</li>
+<li><b>Mumbai is on the south side</b>, where the swirl blows <b>west → east</b>. Mumbai's moisture comes from the <b>Arabian Sea, not the Bay</b>. Our data: Mumbai's U10 stays westerly (+4 to +6 m/s) all week.</li>
+<li><b>Wind strength depends on the pressure <i>gradient</i></b>: how quickly pressure changes over distance, not just how low it is. The deep Bay low makes the gradient steep nearby, so Kolkata's winds pick up to 7–8 m/s on 24 June.</li>
+</ul>
+
+<h3>3.3 Why the moist air turns into rain over Delhi</h3>
+<p>Rain needs moist air to be <b>lifted</b>, so it cools and its water vapour condenses into cloud. Over Delhi, two things lift it:</p>
+<ol>
+<li><b>Convergence</b>: air flowing into the trough has to go up.</li>
+<li><b>Surface heating</b>: 41 °C ground heats the air from below and makes it buoyant. Hot surface plus moist low-level air gives <b>conditional instability</b>: once air starts rising, it keeps rising. CAPE (Convective Available Potential Energy) measures how much energy is available for that.</li>
+</ol>
+<p><b>Careful:</b> Delhi does <b>not</b> normally get more rain than Mumbai. Over a whole season, Mumbai gets several times more, because moist westerlies hit the Western Ghats every day. Delhi's 177 mm in our model is <b>one storm in a 5-day window</b>, and is probably too heavy and about a day late (Section 7).</p>
+
+<h3>3.4 Why rain removes dust and PM10 more than PM2.5</h3>
+<p>Particles are <b>not dissolved</b> by rain (dust is basically tiny rock). They are <b>captured and carried down</b>:</p>
+<ul>
+<li><b>Below-cloud scavenging</b>: falling drops collide with particles and sweep them up. This works best on <b>big particles</b>, so dust (−87%) and PM10 (−51%) fall more than PM2.5 (−34%). Tiny particles tend to follow the air around a drop and slip past it.</li>
+<li><b>In-cloud scavenging</b>: particles act as seeds that cloud droplets form on, then fall out with the rain.</li>
+<li><b>Source shutdown (dust only)</b>: wet soil can't be blown into the air. That's why dust stays near zero even after the rain stops, while other pollutants come back.</li>
+</ul>
+
+<h3>3.5 Why black carbon goes UP after the rain</h3>
+<ul>
+<li>Black carbon (soot) comes from <b>combustion</b>: traffic, industry, cooking. Those don't stop for rain.</li>
+<li>Fresh soot <b>repels water</b>, so raindrops and cloud droplets capture it poorly.</li>
+<li>Most importantly, the rain made the <b>mixing layer much shallower</b> (next section), so the same emissions get packed into a smaller volume.</li>
+</ul>
+
+<h3>3.6 Why rain makes the mixing layer (PBLH) shallower</h3>
+<p>The mixing layer is built by <b>sunlight heating the ground</b>. The ground warms the air above it, and that warm air rises in thermals, churning a deep layer. Rain weakens every step:</p>
+<ol>
+<li><b>Clouds block the sun</b>: Delhi's average sunlight at the surface falls 73% after the rain.</li>
+<li><b>Wet ground stays cool</b>: the sun's energy goes into evaporating water instead of heating the air. Delhi's sensible heat flux falls from 104 to 37 W/m².</li>
+<li><b>Rain cools the air near the ground</b>: raindrops evaporating on the way down chill the lowest layer. Cool air under warmer air is stable and doesn't want to rise.</li>
+</ol>
+<p>Result: Delhi's average PBLH falls from <b>943 m to 310 m</b>, so the same emissions go into about a third of the volume.</p>
+<p class="small">Caveat: the model's evaporation (latent heat flux) is suspiciously close to zero (Section 7), so in the model the shallower layer comes mainly from points 1–2. In the real atmosphere evaporation would make the effect even stronger.</p>
+
+<h3>3.7 The daily cycle (same idea, every day)</h3>
+<p>Even without rain, the mixing layer breathes daily: about <b>1800 m in the afternoon</b> and about <b>120 m at night</b> in Delhi (pre-rain average). PM2.5 mirrors it: <b>lowest at 11:30 IST (135 µg/m³), highest at 23:30 IST (271 µg/m³)</b>. Emissions don't halve at midday; the same emissions are diluted into a much deeper layer.</p>
+
+<h2 class="pb">4. Key numbers (cheat sheet)</h2>
+<p class="small">All from <code>city_timeseries_full.csv</code>, run <code>02_CTRL_NOISE</code>. The first time step (22 Jun 05:30 IST) is excluded from statistics because it is model spin-up.</p>
+
+<h3>Delhi</h3>
+<table>
+<tr><th>Quantity</th><th class="num">Value</th><th>When / note</th></tr>
+<tr><td>Max temperature</td><td class="num">41.2 °C</td><td>24 Jun ~17:30 IST</td></tr>
+<tr><td>Humidity jump</td><td class="num">14 → 22 g/kg</td><td>within ~12 h, night of 24–25 Jun</td></tr>
+<tr><td>Wind flip (U10)</td><td class="num">+4 → −3.5 m/s</td><td>westerly → easterly from evening of 24 Jun</td></tr>
+<tr><td>Total rain</td><td class="num">177 mm</td><td>55 mm convective (RAINC) + 122 mm grid-scale (RAINNC)</td></tr>
+<tr><td>Main rain burst</td><td class="num">17–20 mm/h peaks</td><td>26 Jun, ~02:30–14:30 IST</td></tr>
+<tr><td>Peak dust</td><td class="num">614 µg/m³</td><td>22 Jun evening</td></tr>
+<tr><td>Peak PM2.5 (pre-rain)</td><td class="num">499 µg/m³</td><td>23 Jun ~05:30 IST</td></tr>
+<tr><td>Night PM2.5 rebound after rain</td><td class="num">415 µg/m³</td><td>27 Jun ~02:30 IST (midday 26 Jun low: 21)</td></tr>
+<tr><td>PBLH, day vs night (pre-rain)</td><td class="num">~1800 m vs ~120 m</td><td>diurnal composite</td></tr>
+</table>
+
+<h3>Delhi: before vs after the rain (mean)</h3>
+<table>
+<tr><th>Variable</th><th class="num">Before</th><th class="num">After</th><th class="num">Change</th></tr>
+<tr><td>Dust</td><td class="num">262 µg/m³</td><td class="num">34</td><td class="num">−87%</td></tr>
+<tr><td>PM10</td><td class="num">345 µg/m³</td><td class="num">169</td><td class="num">−51%</td></tr>
+<tr><td>PM2.5</td><td class="num">196 µg/m³</td><td class="num">130</td><td class="num">−34%</td></tr>
+<tr><td>PBLH</td><td class="num">943 m</td><td class="num">310</td><td class="num">−67%</td></tr>
+<tr><td>Sensible heat flux</td><td class="num">104 W/m²</td><td class="num">37</td><td class="num">−65%</td></tr>
+<tr><td>Temperature</td><td class="num">35.4 °C</td><td class="num">28.7</td><td class="num">−19%</td></tr>
+<tr><td>Black carbon</td><td class="num">4.4</td><td class="num">7.0</td><td class="num">+59%</td></tr>
+</table>
+<p class="small">The table and the bar chart split before/after slightly differently, so individual numbers may differ by a few percent; the conclusions are the same.</p>
+
+<h3>All cities (22–27 June)</h3>
+<table>
+<tr><th>City</th><th class="num">Rain (mm)</th><th class="num">Mean T2 (°C)</th><th class="num">Mean PM2.5</th><th class="num">PM2.5/PM10</th><th class="num">Mean dust</th><th class="num">Mean PSFC (hPa)</th></tr>
+<tr><td>Delhi</td><td class="num">177</td><td class="num">33.6</td><td class="num">178</td><td class="num">0.59</td><td class="num">207</td><td class="num">972</td></tr>
+<tr><td>Mumbai</td><td class="num">112</td><td class="num">29.3</td><td class="num">68</td><td class="num">0.62</td><td class="num">32</td><td class="num">1003</td></tr>
+<tr><td>Kolkata</td><td class="num">103</td><td class="num">29.6</td><td class="num">63</td><td class="num">0.71</td><td class="num">10</td><td class="num">998</td></tr>
+<tr><td>Jaipur</td><td class="num">45</td><td class="num">31.9</td><td class="num">64</td><td class="num">0.57</td><td class="num">90</td><td class="num">951</td></tr>
+<tr><td>Surat</td><td class="num">27</td><td class="num">30.2</td><td class="num">185</td><td class="num">0.80</td><td class="num">37</td><td class="num">1002</td></tr>
+<tr><td>Chennai</td><td class="num">22</td><td class="num">31.3</td><td class="num">52</td><td class="num">0.71</td><td class="num">24</td><td class="num">1003</td></tr>
+<tr><td>Bengaluru</td><td class="num">15</td><td class="num">23.9</td><td class="num">69</td><td class="num">0.76</td><td class="num">24</td><td class="num">909</td></tr>
+<tr><td>Hyderabad</td><td class="num">12</td><td class="num">29.5</td><td class="num">57</td><td class="num">0.68</td><td class="num">38</td><td class="num">942</td></tr>
+<tr><td>Pune</td><td class="num">3</td><td class="num">26.3</td><td class="num">70</td><td class="num">0.72</td><td class="num">28</td><td class="num">943</td></tr>
+<tr><td>Ahmedabad</td><td class="num">3</td><td class="num">32.3</td><td class="num">89</td><td class="num">0.67</td><td class="num">53</td><td class="num">996</td></tr>
+</table>
+<p class="small">PM in µg/m³. For reference: India's 24-hour PM2.5 standard is 60 µg/m³; the WHO guideline is 15 µg/m³.</p>
+
+<h2 class="pb">5. The figures</h2>
+<p>New figures are in <code>presentation/figures/</code>. The classroom kit's own plots (city time series, maps as GIFs, vertical profiles) are in <code>wrf_classroom_kit/WRF_Classroom_Work/RESULTS/WRF_02_CTRL_NOISE_full_complete_Plots/</code>.</p>
+
+<figure class="tall"><img src="figures/01_delhi_monsoon_arrival.png">
+<figcaption><b>Fig 1. Delhi, the whole story in one figure.</b> Top to bottom: temperature peaks at 41 °C → humidity drops then surges → wind flips to easterly → rain burst on 26 Jun (shaded) → boundary layer collapses → dust disappears while PM2.5 rebounds at night.</figcaption></figure>
+
+<figure><img src="figures/02_pressure_anomaly.png">
+<figcaption><b>Fig 2. Pressure minus each city's own mean.</b> Kolkata (blue) dips about 10 hPa on 24–25 Jun while other cities only show the regular daily ±1–2 hPa wiggle (the <b>atmospheric tide</b>, driven by solar heating). Subtracting each city's mean removes the elevation effect.</figcaption></figure>
+
+<figure><img src="figures/02b_pressure_980_1020.png">
+<figcaption><b>Fig 2b. Raw pressure on a 980–1020 hPa scale</b> (as asked in <code>objective.txt</code>). The high-altitude cities fall off this scale because raw surface pressure mostly measures elevation, which is why Fig 2 is the better slide.</figcaption></figure>
+
+<figure><img src="figures/03_rain_totals.png">
+<figcaption><b>Fig 3. Total rain by city, split by type.</b> Delhi's rain is mostly grid-scale (an organised storm the model resolved); Mumbai's is almost all from the convective scheme (onshore flow over the Ghats). Mumbai 112 mm vs Pune 3 mm, about 120 km apart: the <b>Western Ghats rain shadow</b>.</figcaption></figure>
+
+<figure><img src="figures/04_delhi_diurnal_pblh_pm25.png">
+<figcaption><b>Fig 4. Delhi's daily cycle (pre-rain days).</b> When the boundary layer is deep (afternoon), PM2.5 is lowest; when it collapses at night, PM2.5 doubles.</figcaption></figure>
+
+<figure><img src="figures/05_delhi_before_after_rain.png">
+<figcaption><b>Fig 5. Delhi after vs before the rain.</b> Big particles are washed out; black carbon goes up because the mixing layer is a third as deep.</figcaption></figure>
+
+<figure><img src="figures/06_corr_delhi.png">
+<figcaption><b>Fig 6. Correlation matrix, Delhi</b> (Spearman rank correlation, used because pollution data is skewed; n = 40 time steps). Key cells: sunlight ↔ sensible heat 0.92; PBLH ↔ sunlight 0.69; dust ↔ temperature 0.65; black carbon ↔ sensible heat −0.80; temperature ↔ rain −0.72. A pooled all-city version is <code>06b_corr_all_cities.png</code>.</figcaption></figure>
+
+<figure><img src="figures/07_pm_by_city.png">
+<figcaption><b>Fig 7. PM2.5 and PM10 by city.</b> A low PM2.5/PM10 ratio means coarse dust (Delhi, Jaipur); a high ratio means fine combustion particles (Surat).</figcaption></figure>
+
+<h2 class="pb">6. Slide-by-slide script (~19 min)</h2>
+
+<div class="slide"><h4>1. Title + hook (1 min)</h4><div class="meta">Visual: kit <code>maps/full/02_CTRL_NOISE/RAIN_RATE.gif</code></div>
+"In June 2023 the monsoon reached Delhi and Mumbai on the same day. What did our model see, and what did it do to the air we breathe?"</div>
+
+<div class="slide"><h4>2. Setup (1 min)</h4><div class="meta">Visual: table of the 8 variables (Section 2)</div>
+WRF-Chem, India domain (67–98°E, 6–38°N), 3-hourly output, 10 cities. Mention the spin-up caveat now: the first time step has zeros, so we drop it.</div>
+
+<div class="slide"><h4>3. The cause: surface pressure (1.5 min)</h4><div class="meta">Visual: Fig 2 (and Fig 2b briefly)</div>
+Kolkata drops about 10 hPa on 24–25 Jun: the Bay low. Explain why we plot anomalies (elevation). Bonus: the daily wiggle is the atmospheric tide.</div>
+
+<div class="slide"><h4>4. The delivery: wind (1.5 min)</h4><div class="meta">Visual: Fig 1 wind panel + schematic from Section 3.2 + kit <code>U10.gif</code></div>
+Anticlockwise swirl around the trough (Coriolis). Delhi on the north side gets Bay moisture from the east; Mumbai on the south side gets Arabian Sea moisture from the west. Kolkata winds strengthen to 7–8 m/s.</div>
+
+<div class="slide"><h4>5. Fuel + trigger: humidity and heat (1.5 min)</h4><div class="meta">Visual: Fig 1 temperature and humidity panels</div>
+41 °C plus humidity jumping 14 → 22 g/kg = conditional instability. Convergence and surface heating lift the moist air. (ERA5 CAPE would prove this; see Section 9.)</div>
+
+<div class="slide"><h4>6. The event: rain (2 min)</h4><div class="meta">Visual: Fig 3 + kit <code>RAIN_RATE.gif</code></div>
+Delhi 177 mm in one burst on 26 Jun (mostly grid-scale). Mumbai 112 mm steady convective rain; Pune 3 mm (rain shadow). Model timing is about a day late vs reality. Don't claim Delhi normally gets more rain than Mumbai.</div>
+
+<div class="slide"><h4>7. The lid: boundary-layer height (1.5 min)</h4><div class="meta">Visual: Fig 4 top panel + kit <code>PBLH.gif</code></div>
+~1800 m by day, ~120 m at night. Sun heats ground → thermals → deep mixing. PBLH tracks sunlight and sensible heat (r ≈ 0.7–0.8).</div>
+
+<div class="slide"><h4>8. Daily pollution cycle (1.5 min)</h4><div class="meta">Visual: Fig 4 bottom panel + kit <code>city_vertical/delhi/PM2_5_DRY.png</code>, <code>profile_animations/PM2_5_DRY.gif</code></div>
+PM2.5 lowest at 11:30, highest at 23:30: mirror of PBLH. Delhi is 2–4× India's PM2.5 limit even at its cleanest hour (in the model).</div>
+
+<div class="slide"><h4>9. Washout (2 min), the key slide</h4><div class="meta">Visual: Fig 5 + Fig 1 aerosol panel</div>
+Dust −87%, PM10 −51%, PM2.5 −34%. Mechanisms: below-cloud and in-cloud scavenging (big particles go first) + wet soil stops dust emission.</div>
+
+<div class="slide"><h4>10. The twist: black carbon up 59% (1.5 min)</h4><div class="meta">Visual: Fig 5 + Fig 1 PBLH panel</div>
+Clouds and wet ground kill mixing (PBLH 943 → 310 m), combustion continues, soot repels water. PM2.5 rebounds to 415 µg/m³ the next night. "The monsoon cleans dust but doesn't fix man-made pollution."</div>
+
+<div class="slide"><h4>11. Correlation matrix (1.5 min)</h4><div class="meta">Visual: Fig 6</div>
+Walk through 4 cells (see Fig 6 caption). Say: n = 40, correlation is not causation, and the daily cycle drives many of these correlations.</div>
+
+<div class="slide"><h4>12. Other cities (1.5 min)</h4><div class="meta">Visual: Fig 7</div>
+Delhi/Jaipur dusty; Surat high PM2.5 but fine particles (industry? or emission-inventory error? good discussion point); Kolkata least dust; Bengaluru coolest because of altitude; Mumbai ventilated by sea breeze.</div>
+
+<div class="slide"><h4>13. Model honesty + conclusions (1.5 min)</h4><div class="meta">Visual: bullet list</div>
+Limitations (Section 7), then 3 conclusions: (1) a Bay low drove moisture into a 41 °C Delhi, producing a big storm; (2) rain removed dust (−87%) and halved PM10; (3) combustion pollution came back because pollution is controlled by mixing depth.</div>
+
+<p><b>Timing:</b> slides 1–2: 2 min · 3–6: 6.5 min · 7–10: 6.5 min · 11–13: 4.5 min ≈ 19.5 min. If short on time, drop slide 12 or 11.</p>
+
+<h2>7. Model limitations: say these out loud</h2>
+<div class="box warn">
+<ul>
+<li><b>Latent heat flux (LH) is almost zero everywhere</b> (means of 0.6–7 W/m²), even in rainy Mumbai and Kolkata. A real monsoon surface evaporates 100+ W/m². Meanwhile sensible heat flux is very high (up to ~460 W/m² in Mumbai). Possible causes: soil-moisture initialisation, land-surface model setup, or a problem with the output field. Effect: the surface is probably too hot and dry, which could exaggerate dust and PBLH.</li>
+<li><b>Rain timing</b>: Delhi's model storm is on 26 Jun; the real onset rain was on 25 Jun. Probably also too heavy.</li>
+<li><b>Spin-up</b>: the first output time (22 Jun 05:30 IST) has PBLH, radiation and dust exactly 0. It is excluded from statistics.</li>
+<li><b>Grid-relative winds</b>: U10/V10 are relative to the model grid, not true east/north. Say "roughly east–west".</li>
+<li><b>One grid cell per city</b>, about 3 km from the city centre, so local hotspots aren't represented.</li>
+<li><b>Short record</b>: 40 time steps, one event. Correlations describe this week, not climate.</li>
+</ul>
+</div>
+
+<h2>8. Likely audience questions and answers</h2>
+<table>
+<tr><th style="width:36%">Question</th><th>Answer</th></tr>
+<tr><td>Air flows toward low pressure, so how does Bay air reach Delhi?</td><td>Coriolis turns the inflow into an anticlockwise swirl around the trough. Delhi is on its north side, where the flow is east → west, carrying Bay air along the Gangetic plain (Section 3.2).</td></tr>
+<tr><td>Does Mumbai's rain come from the Bay?</td><td>No. Mumbai is on the south side of the swirl; its westerlies bring Arabian Sea moisture.</td></tr>
+<tr><td>Why did Delhi get more rain than Mumbai?</td><td>Only in this 5-day window, and only in the model: one big storm hit Delhi. Over a season Mumbai gets several times more.</td></tr>
+<tr><td>Does rain dissolve pollution?</td><td>No. Drops capture particles (better for big ones) and particles seed cloud droplets that fall out. Wet soil also stops dust emission.</td></tr>
+<tr><td>Why did black carbon go up?</td><td>Shallower mixing layer (943 → 310 m), sources continue, and fresh soot repels water so it's scavenged poorly.</td></tr>
+<tr><td>Why is Bengaluru's pressure so low?</td><td>Elevation (~900 m). Surface pressure falls with height; that's why we plot anomalies.</td></tr>
+<tr><td>Why is Surat so polluted?</td><td>High fine-particle fraction suggests industrial/combustion sources (Hazira/textile belt). It could also be an emission-inventory issue; we can't tell from the model alone.</td></tr>
+<tr><td>Is the model right?</td><td>Broadly: the onset sequence is physically consistent. But timing is about a day late and the surface energy balance (LH ≈ 0) looks wrong (Section 7).</td></tr>
+</table>
+
+<h2>9. Files, how to regenerate, and what is left to do</h2>
+<h3>Files</h3>
+<table>
+<tr><th>Path</th><th>What</th></tr>
+<tr><td><code>presentation/PROJECT_HANDOFF.pdf</code></td><td>This document (source: <code>PROJECT_HANDOFF.html</code>)</td></tr>
+<tr><td><code>presentation/STORY_AND_SLIDES.md</code></td><td>The slide script in Markdown (easy to edit)</td></tr>
+<tr><td><code>presentation/make_story_figures.py</code></td><td>Generates all figures in <code>presentation/figures/</code></td></tr>
+<tr><td><code>presentation/figures/*.png</code></td><td>The 9 new analysis figures</td></tr>
+<tr><td><code>wrf_classroom_kit/.../tables/city_timeseries_full.csv</code></td><td>The data everything is computed from (10 cities × 24 fields × 41 times)</td></tr>
+<tr><td><code>wrf_classroom_kit/.../WRF_02_CTRL_NOISE_full_complete_Plots/</code></td><td>Kit plots: <code>city_timeseries/</code>, <code>maps/</code> GIFs, <code>city_vertical/</code>, <code>profile_animations/</code></td></tr>
+<tr><td><code>wrf_classroom_kit/SCIENCE.md</code></td><td>Kit's own explanation of every field and its units</td></tr>
+</table>
+
+<h3>Regenerate</h3>
+<pre># figures (needs python3 with pandas, numpy, matplotlib)
+python3 presentation/make_story_figures.py
+
+# this PDF, after editing PROJECT_HANDOFF.html (headless Chrome)
+google-chrome --headless --no-pdf-header-footer \
+  --print-to-pdf=presentation/PROJECT_HANDOFF.pdf presentation/PROJECT_HANDOFF.html</pre>
+
+<h3>To do</h3>
+<ol>
+<li><b>Build the actual slides</b> (PowerPoint or Google Slides) from Section 6 and the figures.</li>
+<li><b>CAPE from ERA5 for 22–27 June 2023, downloaded from AWS S3 instead of CDS</b> (from <code>objective.txt</code>). Candidate source: the public NSF-NCAR ERA5 bucket <code>s3://nsf-ncar-era5/</code>, surface analysis folder <code>e5.oper.an.sfc/202306/</code>, CAPE file with <code>128_059_cape</code> in its name. <i>Not yet verified: list the bucket first</i> (<code>aws s3 ls --no-sign-request s3://nsf-ncar-era5/e5.oper.an.sfc/202306/</code>). Open it with <code>xarray</code> + <code>s3fs</code> (anonymous) and subset to India and 22–27 June rather than downloading the whole month. Expected result: high CAPE over Delhi on 24–25 June, collapsing after the storm. That would directly support slide 5.</li>
+<li><b>Fact-check</b>: (a) Delhi and Mumbai monsoon onset on the same day, 25 June 2023, "first since 1961"; (b) observed Delhi rainfall on 25–26 June 2023 (IMD, Safdarjung). Both are from memory and not yet verified.</li>
+<li><b>Optional</b>: a wind-arrow map over the pressure map to show the swirl directly (needs the gridded output, not just the city CSV).</li>
+<li><b>Optional</b>: an extra vertical-profile slide for Delhi PM2.5 before and after the rain, from <code>tables/city_profiles_full.csv.gz</code>.</li>
+</ol>
+
+</body>
+</html>
